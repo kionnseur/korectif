@@ -1,0 +1,52 @@
+services:
+  korectif:
+    build: .
+    container_name: korectif
+    ports:
+      - "8080:8080"
+    environment:
+      - BIND_ADDR=0.0.0.0:8080
+      - LOG_LEVEL=info
+      - DISABLE_REQUEST_LOG=false
+      - ADMIN_USER=${ADMIN_USER}
+      - ADMIN_PASSWORD=${ADMIN_PASSWORD}
+      - REDIS_URL=redis://redis:6379
+    volumes:
+      - korectif-data:/app/data
+    depends_on:
+      redis:
+        condition: service_healthy
+    restart: unless-stopped
+    deploy:
+      resources:
+        limits:
+          memory: 128M
+          cpus: '0.5'
+        reservations:
+          memory: 32M
+          cpus: '0.1'
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://localhost:8080/api/health"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 15s
+
+  redis:
+    image: valkey/valkey:8-alpine
+    container_name: korectif-redis
+    command: valkey-server --maxmemory 32mb --maxmemory-policy allkeys-lru --save ""
+    restart: unless-stopped
+    deploy:
+      resources:
+        limits:
+          memory: 48M
+          cpus: '0.25'
+    healthcheck:
+      test: ["CMD", "valkey-cli", "ping"]
+      interval: 10s
+      timeout: 3s
+      retries: 3
+
+volumes:
+  korectif-data:

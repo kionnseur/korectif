@@ -1,0 +1,309 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Korectif — Admin</title>
+    <link rel="stylesheet" href="/styles/main.css">
+    <link rel="stylesheet" href="/styles/admin.css">
+</head>
+<body>
+    <header>
+        <div class="container header-row">
+            <h1>Korectif <span class="admin-tag">admin</span></h1>
+            <a href="/" class="btn btn-sm">← Correcteur</a>
+        </div>
+    </header>
+
+    <main class="container">
+        <section class="section">
+            <h2>Statistiques</h2>
+            <div class="stats-grid">
+                <div class="stat"><span class="stat-val" id="stat-pending">-</span><span class="stat-lbl">En attente</span></div>
+                <div class="stat"><span class="stat-val" id="stat-approved">-</span><span class="stat-lbl">Approuvés</span></div>
+                <div class="stat"><span class="stat-val" id="stat-rejected">-</span><span class="stat-lbl">Refusés</span></div>
+                <div class="stat"><span class="stat-val" id="stat-blacklisted">-</span><span class="stat-lbl">Liste noire</span></div>
+                <div class="stat"><span class="stat-val" id="stat-today">-</span><span class="stat-lbl">Aujourd'hui</span></div>
+                <div class="stat"><span class="stat-val" id="stat-total">-</span><span class="stat-lbl">Total</span></div>
+            </div>
+        </section>
+
+        <section class="section">
+            <h2>Blacklister un mot</h2>
+            <div class="inline-form">
+                <input type="text" id="blacklist-input" placeholder="Mot…" autocomplete="off">
+                <button class="btn btn-danger" id="blacklist-btn">Blacklister</button>
+            </div>
+        </section>
+
+        <section class="section">
+            <h2>Mots proposés</h2>
+            <div class="filter-bar">
+                <button class="filter-btn active" data-filter="all">Tous</button>
+                <button class="filter-btn" data-filter="pending">En attente</button>
+                <button class="filter-btn" data-filter="approved">Approuvés</button>
+                <button class="filter-btn" data-filter="rejected">Refusés</button>
+                <button class="filter-btn" data-filter="blacklisted">Liste noire</button>
+                <input type="text" id="search-input" placeholder="Rechercher…" autocomplete="off" class="filter-search">
+            </div>
+
+            <div class="table-wrap">
+                <table id="words-table">
+                    <thead>
+                        <tr>
+                            <th>Mot</th>
+                            <th>Statut</th>
+                            <th>Proposé</th>
+                            <th>Revu</th>
+                            <th>Actions</th>
+                        </tr>
+                    </thead>
+                    <tbody id="words-tbody">
+                        <tr><td colspan="5" class="table-empty">Chargement…</td></tr>
+                    </tbody>
+                </table>
+            </div>
+        </section>
+    </main>
+
+    <script>
+    (function() {
+        'use strict';
+
+        let allWords = [];
+        let currentFilter = 'all';
+        let searchQuery = '';
+        let authHeader = '';
+
+        // ─── Login ───
+        function promptLogin() {
+            const user = prompt('Utilisateur admin :');
+            if (!user) { window.location.href = '/'; return; }
+            const pass = prompt('Mot de passe :');
+            if (!pass) { window.location.href = '/'; return; }
+            authHeader = 'Basic ' + btoa(user + ':' + pass);
+        }
+
+        function authHeaders() {
+            return {
+                'Content-Type': 'application/json',
+                'Authorization': authHeader,
+            };
+        }
+
+        // ─── Charger les données ───
+        async function loadStats() {
+            try {
+                const res = await fetch('/api/words/stats', { headers: { 'Authorization': authHeader } });
+                if (res.status === 401) { promptLogin(); return loadStats(); }
+                const stats = await res.json();
+                document.getElementById('stat-pending').textContent = stats.pending;
+                document.getElementById('stat-approved').textContent = stats.approved;
+                document.getElementById('stat-rejected').textContent = stats.rejected;
+                document.getElementById('stat-blacklisted').textContent = stats.blacklisted;
+                document.getElementById('stat-today').textContent = `${stats.today_proposals}/${stats.max_daily}`;
+                document.getElementById('stat-total').textContent = `${stats.total}/${stats.max_total}`;
+            } catch (e) {
+                console.error('Erreur stats:', e);
+            }
+        }
+
+        async function loadWords() {
+            try {
+                const res = await fetch('/api/words', { headers: { 'Authorization': authHeader } });
+                if (res.status === 401) { promptLogin(); return loadWords(); }
+                allWords = await res.json();
+                renderTable();
+            } catch (e) {
+                console.error('Erreur mots:', e);
+                document.getElementById('words-tbody').innerHTML =
+                    '<tr><td colspan="5" class="table-empty">Erreur de chargement.</td></tr>';
+            }
+        }
+
+        function renderTable() {
+            const tbody = document.getElementById('words-tbody');
+            let filtered = allWords;
+
+            // Filtre par statut
+            if (currentFilter !== 'all') {
+                filtered = filtered.filter(w => w.status === currentFilter);
+            }
+
+            // Recherche
+            if (searchQuery) {
+                const q = searchQuery.toLowerCase();
+                filtered = filtered.filter(w => w.word.toLowerCase().includes(q));
+            }
+
+            if (filtered.length === 0) {
+                tbody.innerHTML = '<tr><td colspan="5" class="table-empty">Aucun mot trouvé.</td></tr>';
+                return;
+            }
+
+            // Tri : pending en premier, puis par date
+            filtered.sort((a, b) => {
+                const order = { pending: 0, approved: 1, blacklisted: 2, rejected: 3 };
+                const oa = order[a.status] ?? 4;
+                const ob = order[b.status] ?? 4;
+                if (oa !== ob) return oa - ob;
+                return (b.proposed_at || '').localeCompare(a.proposed_at || '');
+            });
+
+            tbody.innerHTML = filtered.map(w => {
+                const statusBadge = getStatusBadge(w.status);
+                const actions = getActions(w);
+                return `<tr data-word="${escapeAttr(w.word)}">
+                    <td class="word-cell"><strong>${escapeHtml(w.word)}</strong></td>
+                    <td>${statusBadge}</td>
+                    <td class="date-cell">${w.proposed_at || '—'}</td>
+                    <td class="date-cell">${w.reviewed_at || '—'}</td>
+                    <td class="actions-cell">${actions}</td>
+                </tr>`;
+            }).join('');
+        }
+
+        function getStatusBadge(status) {
+            const badges = {
+                pending: '<span class="status-badge badge-pending">En attente</span>',
+                approved: '<span class="status-badge badge-approved">Approuve</span>',
+                rejected: '<span class="status-badge badge-rejected">Refuse</span>',
+                blacklisted: '<span class="status-badge badge-blacklisted">Liste noire</span>',
+            };
+            return badges[status] || status;
+        }
+
+        function getActions(word) {
+            const w = escapeAttr(word.word);
+            let btns = [];
+
+            if (word.status !== 'approved') {
+                btns.push(`<button class="btn-action btn-approve" onclick="adminAction('${w}', 'approve')" title="Approuver">OK</button>`);
+            }
+            if (word.status !== 'rejected') {
+                btns.push(`<button class="btn-action btn-reject" onclick="adminAction('${w}', 'reject')" title="Refuser">Non</button>`);
+            }
+            if (word.status !== 'blacklisted') {
+                btns.push(`<button class="btn-action btn-blacklist" onclick="adminAction('${w}', 'blacklist')" title="Blacklister">BL</button>`);
+            }
+            if (word.status === 'blacklisted') {
+                btns.push(`<button class="btn-action btn-unblacklist" onclick="adminAction('${w}', 'unblacklist')" title="Retirer de la liste noire">Lib</button>`);
+            }
+            btns.push(`<button class="btn-action btn-delete" onclick="adminAction('${w}', 'delete')" title="Supprimer">Sup</button>`);
+
+            return btns.join('');
+        }
+
+        // ─── Actions ───
+        window.adminAction = async function(word, action) {
+            const actionLabels = {
+                approve: 'approuver',
+                reject: 'refuser',
+                blacklist: 'blacklister',
+                unblacklist: 'retirer de la liste noire',
+                delete: 'supprimer',
+            };
+
+            if (action === 'delete') {
+                if (!confirm(`Supprimer « ${word} » définitivement ?`)) return;
+            }
+
+            try {
+                const res = await fetch('/api/words/action', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json', 'Authorization': authHeader },
+                    body: JSON.stringify({ word, action })
+                });
+                const data = await res.json();
+                if (res.ok) {
+                    showToast(data.message);
+                    await refresh();
+                } else {
+                    showToast(data.error, true);
+                }
+            } catch (e) {
+                showToast('Erreur reseau.', true);
+            }
+        };
+
+        // ─── Blacklister un mot directement ───
+        document.getElementById('blacklist-btn').addEventListener('click', async () => {
+            const input = document.getElementById('blacklist-input');
+            const word = input.value.trim();
+            if (!word) return;
+
+            try {
+                const res = await fetch('/api/words/action', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json', 'Authorization': authHeader },
+                    body: JSON.stringify({ word, action: 'blacklist' })
+                });
+                const data = await res.json();
+                if (res.ok) {
+                    showToast(data.message);
+                    input.value = '';
+                    await refresh();
+                } else {
+                    showToast(data.error, true);
+                }
+            } catch (e) {
+                showToast('Erreur reseau.', true);
+            }
+        });
+
+        // Entrée dans le champ blacklist
+        document.getElementById('blacklist-input').addEventListener('keydown', (e) => {
+            if (e.key === 'Enter') document.getElementById('blacklist-btn').click();
+        });
+
+        // ─── Filtres ───
+        document.querySelectorAll('.filter-btn').forEach(btn => {
+            btn.addEventListener('click', () => {
+                document.querySelectorAll('.filter-btn').forEach(b => b.classList.remove('active'));
+                btn.classList.add('active');
+                currentFilter = btn.dataset.filter;
+                renderTable();
+            });
+        });
+
+        document.getElementById('search-input').addEventListener('input', (e) => {
+            searchQuery = e.target.value;
+            renderTable();
+        });
+
+        // ─── Toast ───
+        function showToast(message, isError = false) {
+            let toast = document.getElementById('admin-toast');
+            if (!toast) {
+                toast = document.createElement('div');
+                toast.id = 'admin-toast';
+                document.body.appendChild(toast);
+            }
+            toast.textContent = message;
+            toast.className = 'toast' + (isError ? ' toast-error' : ' toast-success');
+            toast.classList.add('toast-visible');
+            setTimeout(() => toast.classList.remove('toast-visible'), 2500);
+        }
+
+        // ─── Utilitaires ───
+        function escapeHtml(str) {
+            const div = document.createElement('div');
+            div.textContent = str;
+            return div.innerHTML;
+        }
+
+        function escapeAttr(str) {
+            return str.replace(/'/g, "\\'").replace(/"/g, '&quot;');
+        }
+
+        async function refresh() {
+            await Promise.all([loadStats(), loadWords()]);
+        }
+
+        // ─── Init ───
+        promptLogin();
+        refresh();
+    })();
+    </script>
+</body>
+</html>

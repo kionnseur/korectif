@@ -1,0 +1,19 @@
+{
+  "words": [
+    {
+      "word": "c''est",
+      "status": "pending",
+      "proposed_at": "2026-067",
+      "reviewed_at": null
+    },
+    {
+      "word": "app",
+      "status": "pending",
+      "proposed_at": "2026-067",
+      "reviewed_at": null
+    }
+  ],
+  "daily_counts": {
+    "2026-067": 2
+  }
+}

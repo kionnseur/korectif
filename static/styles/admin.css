@@ -1,0 +1,86 @@
+/* Korectif — Admin */
+
+.admin-tag {
+    font-size: 0.65rem; font-weight: 500; color: var(--dim);
+    border: 1px solid var(--border); padding: 1px 6px; border-radius: 3px;
+    margin-left: 6px; vertical-align: middle; text-transform: uppercase; letter-spacing: 0.5px;
+}
+
+.section { margin-bottom: 24px; }
+.section h2 { font-size: 0.9rem; font-weight: 600; color: var(--heading); margin-bottom: 10px; }
+
+/* -- Stats -- */
+.stats-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(120px, 1fr)); gap: 8px; }
+.stat {
+    background: var(--bg2); border: 1px solid var(--border); border-radius: 3px;
+    padding: 10px 14px; display: flex; flex-direction: column; align-items: center; gap: 2px;
+}
+.stat-val { font: 700 1.4rem var(--mono); color: var(--heading); }
+.stat-lbl { font-size: 0.75rem; color: var(--dim); }
+
+/* -- Inline form -- */
+.inline-form { display: flex; gap: 8px; align-items: center; }
+.inline-form input {
+    background: var(--bg3); color: var(--text); border: 1px solid var(--border);
+    border-radius: 3px; padding: 5px 10px; font: 0.85rem var(--font); min-width: 200px;
+}
+.inline-form input:focus { outline: none; border-color: #555; }
+
+/* -- Filters -- */
+.filter-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-bottom: 10px; }
+.filter-btn {
+    background: var(--bg2); color: var(--dim); border: 1px solid var(--border);
+    border-radius: 3px; padding: 4px 12px; font: 0.8rem var(--font); cursor: pointer;
+}
+.filter-btn:hover { color: var(--text); border-color: #555; }
+.filter-btn.active { background: var(--bg3); color: var(--heading); border-color: var(--accent); }
+.filter-search {
+    background: var(--bg3); color: var(--text); border: 1px solid var(--border);
+    border-radius: 3px; padding: 4px 10px; font: 0.8rem var(--font); width: 160px;
+}
+.filter-search:focus { outline: none; border-color: #555; }
+
+/* -- Table -- */
+.table-wrap { background: var(--bg2); border: 1px solid var(--border); border-radius: 3px; overflow-x: auto; }
+table { width: 100%; border-collapse: collapse; }
+th {
+    background: var(--bg3); color: var(--dim); font-size: 0.75rem; font-weight: 600;
+    text-transform: uppercase; letter-spacing: 0.3px; padding: 8px 12px; text-align: left;
+    border-bottom: 1px solid var(--border);
+}
+td { padding: 7px 12px; font-size: 0.85rem; border-bottom: 1px solid var(--border); vertical-align: middle; }
+tbody tr:last-child td { border-bottom: none; }
+tbody tr:hover { background: rgba(255,255,255,0.02); }
+.word-cell { font-weight: 500; }
+.date-cell { color: var(--dim); font-size: 0.8rem; white-space: nowrap; }
+.table-empty { text-align: center; color: var(--dim); padding: 20px 12px !important; }
+
+/* -- Status badges -- */
+.status-badge { display: inline-block; font-size: 0.75rem; font-weight: 500; padding: 2px 8px; border-radius: 3px; }
+.badge-pending { background: rgba(204,153,51,0.12); color: var(--orange); }
+.badge-approved { background: rgba(102,170,102,0.12); color: var(--green); }
+.badge-rejected { background: rgba(238,85,85,0.12); color: var(--red); }
+.badge-blacklisted { background: rgba(170,119,204,0.12); color: var(--purple); }
+
+/* -- Action buttons -- */
+.actions-cell { white-space: nowrap; }
+.btn-action {
+    background: transparent; border: 1px solid var(--border); border-radius: 3px;
+    padding: 3px 8px; font-size: 0.75rem; cursor: pointer; margin-right: 3px;
+    color: var(--dim); font-family: var(--font);
+}
+.btn-action:last-child { margin-right: 0; }
+.btn-action:hover { border-color: #555; color: var(--text); }
+.btn-approve:hover { border-color: var(--green); color: var(--green); }
+.btn-reject:hover { border-color: var(--red); color: var(--red); }
+.btn-blacklist:hover { border-color: var(--purple); color: var(--purple); }
+.btn-unblacklist:hover { border-color: var(--green); color: var(--green); }
+.btn-delete:hover { border-color: var(--red); color: var(--red); }
+
+@media (max-width: 640px) {
+    .stats-grid { grid-template-columns: repeat(2, 1fr); }
+    .inline-form { flex-direction: column; align-items: stretch; }
+    .inline-form input { min-width: auto; }
+    .filter-search { width: 100%; }
+    table { min-width: 500px; }
+}
